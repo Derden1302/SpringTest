@@ -3,7 +3,7 @@ spring:
     name: SpringTest
   datasource:
     driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://localhost:5432/postgres
+    url: jdbc:postgresql://localhost:5432/producer_db
     username: postgres
     password: postgres
   flyway:
@@ -19,6 +19,20 @@ spring:
     type: redis
     redis:
       time-to-live: 600000
+  kafka:
+    bootstrap-servers: localhost:29092
+    producer:
+      acks: all
+      retries: 5
+      properties:
+        enable.idempotence: true
+  docker:
+    compose:
+      enabled: true
+      services:
+        - producer_postgres
+        - kafka
+        - redis
 springdoc:
   api-docs:
     path: /api-docs
