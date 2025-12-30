@@ -34,7 +34,7 @@ public class CustomerAccountServiceImplementation implements CustomerAccountServ
         Customer customer = customerRepository.save(mapper.toEntity(dto));
         Account account = accountRepository.save(mapper.toEntity(dto, customer));
         CustomerAccountResponseDto result = mapper.toDto(customer, account);
-        customerEventService.saveCustomerAccountFetchedEvent("main-topic", result.customerId().toString(), result);
+        customerEventService.saveCustomerAccountCreatedEvent("main-topic", result.customerId().toString(), result);
         return result;
     }
 

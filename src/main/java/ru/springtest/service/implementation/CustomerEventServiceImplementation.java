@@ -8,6 +8,7 @@ import ru.springtest.domain.CustomerEvent;
 import ru.springtest.repository.CustomerEventRepository;
 import ru.springtest.service.CustomerEventService;
 
+import java.time.OffsetDateTime;
 import java.util.Map;
 import java.util.UUID;
 
@@ -19,9 +20,8 @@ public class CustomerEventServiceImplementation implements CustomerEventService 
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public void saveCustomerAccountFetchedEvent(String topic, String key, Object payloadDto) {
+    public void saveCustomerAccountCreatedEvent(String topic, String key, Object payloadDto) {
         UUID eventId = UUID.randomUUID();
-        System.out.println("test2");
         String payloadJson;
         String headersJson;
         try {
@@ -33,15 +33,23 @@ public class CustomerEventServiceImplementation implements CustomerEventService 
         } catch (Exception e) {
             throw new IllegalStateException("Cannot serialize outbox payload/headers", e);
         }
+        CustomerEvent customerEvent = createEvent(topic, headersJson, payloadJson, eventId);
+    }
+
+    public CustomerEvent createEvent(String topic, String payload, String key, UUID eventId) {
+        OffsetDateTime now = OffsetDateTime.now();
+
         CustomerEvent event = CustomerEvent.builder()
                 .eventId(eventId)
                 .topic(topic)
+                .payload(payload)
                 .messageKey(key)
-                .payload(payloadJson)
-                .headers(headersJson)
                 .status(CustomerEvent.Status.PENDING)
+                .createdAt(now)
+                .availableAt(now)
                 .attempts(0)
                 .build();
-        repo.save(event);
+        return repo.save(event);
     }
+
 }

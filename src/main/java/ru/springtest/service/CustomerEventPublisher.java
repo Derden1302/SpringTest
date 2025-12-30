@@ -16,9 +16,14 @@ import ru.springtest.repository.CustomerEventRepository;
 
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Map;
 
 public interface CustomerEventPublisher {
-    public void publish();
-    public Message<String> buildKafkaMessage(CustomerEvent e) throws JsonProcessingException;
+    void publish();
+    List<CustomerEvent> lockAndMarkProcessing();
+    Message<String> buildKafkaMessage(CustomerEvent e) throws JsonProcessingException;
+    void publishSingleEvent(CustomerEvent e) throws Exception;
+    void handleError(CustomerEvent e, Exception ex);
+
 }

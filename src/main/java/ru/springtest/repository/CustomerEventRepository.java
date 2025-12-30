@@ -9,7 +9,7 @@ import java.util.List;
 public interface CustomerEventRepository extends JpaRepository<CustomerEvent, Long> {
 
     @Query(value = """
-        select * from outbox_events
+        select * from customer_events
         where status = 'PENDING' and available_at <= now()
         order by created_at
         limit 100

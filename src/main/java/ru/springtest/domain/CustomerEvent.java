@@ -7,8 +7,10 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "customer_events")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor @Builder
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class CustomerEvent {
 
     @Id
@@ -35,7 +37,7 @@ public class CustomerEvent {
     private Status status;
 
     @Column(name="attempts", nullable=false)
-    private int attempts;
+    private Integer attempts;
 
     @Column(name="created_at", nullable=false)
     private OffsetDateTime createdAt;
@@ -46,13 +48,6 @@ public class CustomerEvent {
     @Column(name="sent_at")
     private OffsetDateTime sentAt;
 
-    public enum Status { PENDING, SENT, FAILED }
+    public enum Status { PENDING, SENT, FAILED, PROCESSING }
 
-    @PrePersist
-    void prePersist() {
-        if (eventId == null) eventId = UUID.randomUUID();
-        if (status == null) status = Status.PENDING;
-        if (createdAt == null) createdAt = OffsetDateTime.now();
-        if (availableAt == null) availableAt = OffsetDateTime.now();
-    }
 }
