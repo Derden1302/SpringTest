@@ -1,5 +1,5 @@
 create table customer_events (
-                               id bigserial primary key,
+                               id uuid primary key,
 
                                event_id uuid not null,
                                topic varchar(255) not null,

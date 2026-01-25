@@ -11,7 +11,7 @@ public interface CustomerEventRepository extends JpaRepository<CustomerEvent, Lo
     @Query(value = """
         select * from customer_events
         where status = 'PENDING' and available_at <= now()
-        order by created_at
+        order by created_at        
         limit 100
         for update skip locked
         """, nativeQuery = true)

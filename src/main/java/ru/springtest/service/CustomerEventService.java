@@ -13,5 +13,5 @@ import java.util.UUID;
 
 public interface CustomerEventService {
     void saveCustomerAccountCreatedEvent(String topic, String key, Object payloadDto);
-    CustomerEvent createEvent(String topic, String payload, String key, UUID eventId);
+    CustomerEvent createEvent(String topic, String payload, String key, String headers, UUID eventId);
 }

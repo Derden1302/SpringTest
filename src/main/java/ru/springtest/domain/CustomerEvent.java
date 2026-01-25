@@ -14,8 +14,9 @@ import java.util.UUID;
 public class CustomerEvent {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    @GeneratedValue(strategy = GenerationType.UUID)
+    @Column(name="id")
+    private UUID id;
 
     @Column(name="event_id", nullable=false, updatable=false)
     private UUID eventId;

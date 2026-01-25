@@ -19,7 +19,6 @@ public class CustomerEventServiceImplementation implements CustomerEventService 
     private final CustomerEventRepository repo;
     private final ObjectMapper objectMapper;
 
-    @Transactional
     public void saveCustomerAccountCreatedEvent(String topic, String key, Object payloadDto) {
         UUID eventId = UUID.randomUUID();
         String payloadJson;
@@ -33,17 +32,18 @@ public class CustomerEventServiceImplementation implements CustomerEventService 
         } catch (Exception e) {
             throw new IllegalStateException("Cannot serialize outbox payload/headers", e);
         }
-        CustomerEvent customerEvent = createEvent(topic, headersJson, payloadJson, eventId);
+        createEvent(topic, payloadJson, key, headersJson,  eventId);
     }
 
-    public CustomerEvent createEvent(String topic, String payload, String key, UUID eventId) {
+    @Transactional
+    public CustomerEvent createEvent(String topic, String payload, String key, String headers, UUID eventId) {
         OffsetDateTime now = OffsetDateTime.now();
-
         CustomerEvent event = CustomerEvent.builder()
                 .eventId(eventId)
                 .topic(topic)
                 .payload(payload)
                 .messageKey(key)
+                .headers(headers)
                 .status(CustomerEvent.Status.PENDING)
                 .createdAt(now)
                 .availableAt(now)

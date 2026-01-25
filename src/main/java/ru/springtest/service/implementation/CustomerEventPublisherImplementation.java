@@ -5,9 +5,10 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.KafkaHeaders;
-import org.springframework.kafka.support.SendResult;
 import org.springframework.messaging.Message;
 import org.springframework.messaging.support.MessageBuilder;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,13 +24,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ExecutionException;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class CustomerEventPublisherImplementation implements CustomerEventPublisher {
-
+    @Lazy
+    @Autowired
+    CustomerEventPublisher self;
     private final CustomerEventRepository repo;
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
@@ -42,7 +44,7 @@ public class CustomerEventPublisherImplementation implements CustomerEventPublis
                 publishSingleEvent(e);
             } catch (Exception ex) {
                 EventPublishingException wrappedEx = new EventPublishingException("Kafka unavailable for event " + e.getId(), ex);
-                handleError(e, wrappedEx);
+                self.handleError(e, wrappedEx);
             }
         }
     }
@@ -64,25 +66,26 @@ public class CustomerEventPublisherImplementation implements CustomerEventPublis
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void handleError(CustomerEvent e, Exception ex) {
-        int currentAttempts = e.getAttempts() == null ? 0 : e.getAttempts();
-        int newAttempts = currentAttempts + 1;
-        e.setAttempts(newAttempts);
-        if (newAttempts >= 10) {
+        Integer attempts = (e.getAttempts() == null ? 0 : e.getAttempts()) + 1;
+        e.setAttempts(attempts);
+        if (attempts >= 10) {
             try {
                 sendToDlq(e, ex);
                 markAsDead(e);
-            } catch (Exception er) {
-                EventPublishingException wrappedEx = new EventPublishingException("Kafka unavailable for event " + e.getId(), ex);
-                handleError(e, wrappedEx);
+            } catch (Exception dlqEx) {
+                scheduleRetry(e, attempts);
+                log.error("DLQ publish failed, will retry later. eventId={}", e.getEventId(), dlqEx);
             }
         } else {
-            scheduleRetry(e, newAttempts);
+            scheduleRetry(e, attempts);
         }
+        repo.save(e);
     }
 
     private void markAsSent(CustomerEvent e) {
         e.setStatus(CustomerEvent.Status.SENT);
         e.setSentAt(OffsetDateTime.now());
+        repo.save(e);
     }
 
     private void markAsDead(CustomerEvent e) {
@@ -95,7 +98,7 @@ public class CustomerEventPublisherImplementation implements CustomerEventPublis
         e.setAvailableAt(OffsetDateTime.now().plusSeconds(Math.min(60, 2L * attempts)));
     }
 
-    private void sendToDlq(CustomerEvent e, Exception ex) throws ExecutionException, InterruptedException {
+    private void sendToDlq(CustomerEvent e, Exception ex)  {
         MessageBuilder<String> builder = MessageBuilder
                 .withPayload(e.getPayload())
                 .setHeader(KafkaHeaders.TOPIC, e.getTopic() + ".dlq-topic")
@@ -105,7 +108,16 @@ public class CustomerEventPublisherImplementation implements CustomerEventPublis
         if (ex.getClass() != null) {
             builder.setHeader("x-error-class", ex.getClass().getSimpleName());
         }
-        kafkaTemplate.send(builder.build()).get();
+        var message = kafkaTemplate.send(builder.build());
+        message.whenComplete((result, exception) -> {
+            if (exception != null) {
+                log.error("Failed to send event {} to DLQ", e.getEventId(), exception);
+            } else {
+                log.info("Event {} sent to DLQ topic with offset {}",
+                        e.getEventId(),
+                        result.getRecordMetadata().offset());
+            }
+        });
     }
 
     public Message<String> buildKafkaMessage(CustomerEvent e) throws JsonProcessingException {
