@@ -15,6 +15,7 @@ import ru.springtest.mapper.CustomerAccountMapper;
 import ru.springtest.repository.AccountRepository;
 import ru.springtest.repository.CustomerRepository;
 import ru.springtest.service.CustomerAccountService;
+import ru.springtest.service.CustomerEventService;
 
 import java.util.UUID;
 
@@ -24,6 +25,7 @@ public class CustomerAccountServiceImplementation implements CustomerAccountServ
     private final CustomerRepository customerRepository;
     private final AccountRepository accountRepository;
     private final CustomerAccountMapper mapper;
+    private final CustomerEventService customerEventService;
 
     @CachePut(value = "customer", key = "#result.customerId()")
     @Transactional
@@ -31,7 +33,9 @@ public class CustomerAccountServiceImplementation implements CustomerAccountServ
     public CustomerAccountResponseDto createWithAccount(CustomerAccountCreateUpdateDto dto) {
         Customer customer = customerRepository.save(mapper.toEntity(dto));
         Account account = accountRepository.save(mapper.toEntity(dto, customer));
-        return mapper.toDto(customer, account);
+        CustomerAccountResponseDto result = mapper.toDto(customer, account);
+        customerEventService.saveCustomerAccountCreatedEvent("main-topic", result.customerId().toString(), result);
+        return result;
     }
 
     @Cacheable(value = "customer", key = "#id")
@@ -39,9 +43,7 @@ public class CustomerAccountServiceImplementation implements CustomerAccountServ
     @Override
     public CustomerAccountResponseDto getById(UUID id) {
         Customer customer = customerRepository.findById(id).orElseThrow(()->new NotFoundException("Customer not found with id: " + id));
-        return mapper.toDto(
-                customer,
-                accountRepository.findAccountsByCustomerId(id));
+        return mapper.toDto(customer, accountRepository.findAccountsByCustomerId(id));
     }
 
     @CachePut(value = "customer", key = "#result.customerId()")

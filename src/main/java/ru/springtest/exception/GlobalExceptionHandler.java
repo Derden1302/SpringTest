@@ -58,4 +58,21 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse);
     }
 
+    @ExceptionHandler(EventPublishingException.class)
+    public ResponseEntity<ErrorResponse> handleEventPublishingException(
+            EventPublishingException ex, WebRequest request) {
+
+        log.error("Failed to publish event: ", ex);
+
+        ErrorResponse errorResponse = ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
+                .error("Event Publishing Error")
+                .message("Не удалось отправить событие в брокер сообщений. Попробуйте позже.")
+                .path(request.getDescription(false).replace("uri=", ""))
+                .build();
+
+        return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+    }
+
 }
